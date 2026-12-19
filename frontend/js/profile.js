@@ -150,21 +150,16 @@ document.addEventListener("DOMContentLoaded", async () => {
           
           if (checkRes.ok) {
             const checkData = await checkRes.json();
-            console.log("User has posts check:", checkData);
-            
-            if (checkData.hasPosts) {
-              console.log("User has posts, asking for confirmation...");
-              
+          
+          if (checkData.hasPosts) {
               // Ask if they want to delete posts
               const deletePostsChoice = await showConfirm("You have posts in the community. Do you want to delete all your posts too?\n\nConfirm = Delete posts\nCancel = Keep posts and continue");
               
               if (deletePostsChoice === null || deletePostsChoice === undefined) {
-                console.log("User cancelled the entire deletion process");
                 return; // User cancelled, abort everything
               }
               
               deletePosts = deletePostsChoice;
-              console.log("User chose to delete posts:", deletePosts);
               
               // Final confirmation before deletion
               const finalConfirm = await showConfirm(deletePosts 
@@ -172,11 +167,9 @@ document.addEventListener("DOMContentLoaded", async () => {
                 : "Final confirmation: Delete your account but KEEP your posts visible?");
               
               if (!finalConfirm) {
-                console.log("User cancelled at final confirmation");
                 return; // User cancelled, abort everything
               }
             } else {
-              console.log("User has no posts to delete");
             }
           } else {
             console.warn("Failed to check posts, status:", checkRes.status);
@@ -185,8 +178,6 @@ document.addEventListener("DOMContentLoaded", async () => {
           console.warn("Could not check for posts:", checkErr);
           // Continue with deletion even if check fails
         }
-
-        console.log("Proceeding with account deletion, deletePosts =", deletePosts);
 
         // Delete account
         const res = await fetch(`${API_BASE}/users/${user.id}`, {
@@ -311,6 +302,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const treeKey = `treeLevel_${currentUserName}`;
   const waterKey = `water_${currentUserName}`;
   const lastWaterDayKey = `lastWaterDay_${currentUserName}`;
+  const lastDecreaseCheckKey = `lastTreeDecreaseCheck_${currentUserName}`;
   const treeImg = document.getElementById('treeImage')
   const waterCountEl = document.getElementById('waterCount');
   const waterBtn = document.getElementById('waterBtn');
@@ -318,6 +310,22 @@ document.addEventListener("DOMContentLoaded", async () => {
   let water = parseInt(localStorage.getItem(waterKey));
   if (isNaN(water)) water = 2;
   let treeLevel = parseInt(localStorage.getItem(treeKey)) || 0;
+  
+  // Sync tree level from backend on load
+  if (user && user.id) {
+    try {
+      const res = await fetch(`${API_BASE}/users/${user.id}`, { credentials: 'include' });
+      if (res.ok) {
+        const userData = await res.json();
+        if (userData.tree_level !== undefined) {
+          treeLevel = parseInt(userData.tree_level, 10) || 0;
+          localStorage.setItem(treeKey, treeLevel);
+        }
+      }
+    } catch (err) {
+      console.log('Using offline tree level');
+    }
+  }
 
   const treeImages = [
     "backgrounds/seedling.png", // seedling
@@ -390,18 +398,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
       }, 300);
 
-      //send updated treeLevel to backend
+      //send updated treeLevel to backend in background
       if (user?.id) {
-        try {
-          await fetch(`${API_BASE}/users/${user.id}`, {
-            method: "PUT",
-            credentials: "include",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ treeLevel, username: user.username })
-          });
-        } catch (err) {
-          console.error("Failed to update tree level on server:", err);
-        }
+        fetch(`${API_BASE}/users/${user.id}`, {
+          method: "PUT",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ treeLevel, username: user.username })
+        }).catch(err => console.log('Tree watered offline, will sync later'));
       }
     }, 1200);
 
@@ -419,46 +423,40 @@ document.addEventListener("DOMContentLoaded", async () => {
   const todayStr = today.toDateString();
 
   // Give daily water if not already given today
+  if (todayStr !== lastDailyWater) {
+    water++;
+    localStorage.setItem(waterKey, water);
+    localStorage.setItem(lastDailyWaterKey, todayStr);
+  }
 
-if (todayStr !== lastDailyWater) {
-  water++;
-  localStorage.setItem(waterKey, water);
-  localStorage.setItem(lastDailyWaterKey, todayStr);
-}
-
-
-  // Check if tree should decrease - only if they haven't watered in 2+ days
-  // Example: Water on Monday → No water Tuesday → Tree decreases on Wednesday
-  const lastWateredStr = localStorage.getItem(lastWaterDayKey);
-  if (lastWateredStr) {
-    const lastWatered = new Date(lastWateredStr);
-    const twoDaysAgo = new Date(today);
-    twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
-    twoDaysAgo.setHours(0, 0, 0, 0); // Set to start of day
-    lastWatered.setHours(0, 0, 0, 0); // Set to start of day
-    
-    // If last watered was before (or on) the day before yesterday, tree goes down 1 level
-    if (lastWatered <= twoDaysAgo) {
-      treeLevel = Math.max(0, treeLevel - 1);
-      localStorage.setItem(treeKey, treeLevel);
-      console.log(`🌳 Tree decreased to level ${treeLevel} (last watered: ${lastWateredStr})`);
+  // Check if tree should decrease - only once per day
+  const lastDecreaseCheck = localStorage.getItem(lastDecreaseCheckKey);
+  
+  if (lastDecreaseCheck !== todayStr) {
+    const lastWateredStr = localStorage.getItem(lastWaterDayKey);
+    if (lastWateredStr) {
+      const lastWatered = new Date(lastWateredStr);
+      const twoDaysAgo = new Date(today);
+      twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
+      twoDaysAgo.setHours(0, 0, 0, 0);
+      lastWatered.setHours(0, 0, 0, 0);
       
-      // Update backend (wrap in async IIFE)
-      if (user?.id) {
-        (async () => {
-          try {
-            await fetch(`${API_BASE}/users/${user.id}`, {
-              method: "PUT",
-              credentials: "include",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ treeLevel, username: user.username })
-            });
-          } catch (err) {
-            console.error("Failed to update tree level on server:", err);
-          }
-        })();
+      if (lastWatered <= twoDaysAgo && treeLevel > 0) {
+        treeLevel = Math.max(0, treeLevel - 1);
+        localStorage.setItem(treeKey, treeLevel);
+        
+        // Update backend in background
+        if (user?.id) {
+          fetch(`${API_BASE}/users/${user.id}`, {
+            method: "PUT",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ treeLevel, username: user.username })
+          }).catch(err => console.log('Offline: tree will sync later'));
+        }
       }
     }
+    localStorage.setItem(lastDecreaseCheckKey, todayStr);
   }
 
   // initial render
@@ -554,7 +552,6 @@ if (todayStr !== lastDailyWater) {
 
     const user = JSON.parse(localStorage.getItem("user") || "null");
     const uidSuffix = user && user.id ? `:${user.id}` : ":guest";
-    console.log(`🎯 Initializing milestones for user: ${user?.username || 'guest'}, uidSuffix: ${uidSuffix}`);
 
     let milestonesClaimed = JSON.parse(localStorage.getItem(`milestonesClaimed${uidSuffix}`)) || {};
     let milestonesProgress = JSON.parse(localStorage.getItem(`milestonesProgress${uidSuffix}`)) || {};
@@ -566,7 +563,6 @@ if (todayStr !== lastDailyWater) {
       const storageKey = `${key}${uidSuffix}`;
       const count = parseInt(localStorage.getItem(storageKey)) || 0;
       const claimed = milestonesClaimed[key] || [];
-      console.log(`🎯 Milestone ${key}: storageKey=${storageKey}, count=${count}, claimed=${claimed.length}`);
 
       html += `<div class="milestone-category">
         <h3>${data.emoji} ${data.label}</h3>
@@ -634,117 +630,87 @@ if (todayStr !== lastDailyWater) {
     const claimedCount = Object.values(milestonesClaimed).reduce((sum, arr) => sum + arr.length, 0);
     
     const percentage = Math.round((claimedCount / totalMilestones) * 100);
-    console.log(`🏆 Milestone progress: ${claimedCount}/${totalMilestones} (${percentage}%)`);
     
     const profilePic = document.querySelector(".profile-pic");
     if (!profilePic) return;
 
-    // Add tooltip on click for next border info
+    // Open border selector modal on click
     profilePic.onclick = function (e) {
-      // Remove any existing tooltip
-      let oldTip = document.getElementById("profilePicTooltip");
-      if (oldTip) oldTip.remove();
-      // Create tooltip
-      const tip = document.createElement("div");
-      tip.id = "profilePicTooltip";
-      let nextBorder = null;
-      let nextLabel = "";
-      if (claimedCount < totalMilestones * 0.2) {
-        nextBorder = Math.ceil(totalMilestones * 0.2);
-        nextLabel = "bronze";
-      } else if (claimedCount < totalMilestones * 0.4) {
-        nextBorder = Math.ceil(totalMilestones * 0.4);
-        nextLabel = "silver";
-      } else if (claimedCount < totalMilestones * 0.6) {
-        nextBorder = Math.ceil(totalMilestones * 0.6);
-        nextLabel = "gold";
-      } else if (claimedCount < totalMilestones * 0.8) {
-        nextBorder = Math.ceil(totalMilestones * 0.8);
-        nextLabel = "platinum";
-      } else if (claimedCount < totalMilestones) {
-        nextBorder = totalMilestones;
-        nextLabel = "legendary";
-      }
-      if (nextBorder && claimedCount < nextBorder) {
-        tip.textContent = `🎯 Next border (${nextLabel}) at ${nextBorder} milestones (currently ${claimedCount})`;
-      } else if (claimedCount >= totalMilestones) {
-        tip.textContent = `🏆 All borders unlocked! (${claimedCount} milestones)`;
-      } else {
-        tip.textContent = `🎯 Next border at ??? (currently ${claimedCount})`;
-      }
-      tip.style.position = "absolute";
-      tip.style.background = "#222";
-      tip.style.color = "#fff";
-      tip.style.padding = "6px 12px";
-      tip.style.borderRadius = "8px";
-      tip.style.fontSize = "13px";
-      tip.style.zIndex = 1000;
-      tip.style.top = (profilePic.offsetTop + profilePic.offsetHeight + 8) + "px";
-      tip.style.left = (profilePic.offsetLeft + profilePic.offsetWidth/2 - 90) + "px";
-      tip.style.boxShadow = "0 2px 8px rgba(0,0,0,0.18)";
-      tip.style.pointerEvents = "none";
-      document.body.appendChild(tip);
-      setTimeout(() => { tip.remove(); }, 2200);
+      openBorderModal();
     };
+    
+    // Make profile pic look clickable
+    profilePic.style.cursor = 'pointer';
+    profilePic.title = 'Click to change border';
 
-    // Unlock borders at different completion levels
+    // Check what borders are unlocked and save them
+    let unlockedBorder = 'none';
+    
     if (claimedCount >= totalMilestones) {
-      // All milestones complete - legendary rainbow border
-      profilePic.style.border = "4px solid transparent";
-      profilePic.style.background = "linear-gradient(white, white) padding-box, linear-gradient(45deg, #ff0000, #ff7f00, #ffff00, #00ff00, #0000ff, #4b0082, #9400d3) border-box";
-      localStorage.setItem(`profileBorderLevel${uidSuffix}`, "legendary");
+      unlockedBorder = 'legendary';
       const lastBorderShown = localStorage.getItem(`lastBorderShown${uidSuffix}`);
-if (claimedCount >= totalMilestones && lastBorderShown !== "legendary") {
-    // show modal
-    showModal(`✨ LEGENDARY BORDER UNLOCKED! (100%)`);
-    localStorage.setItem(`lastBorderShown${uidSuffix}`, "legendary");
-}
+      if (lastBorderShown !== "legendary") {
+        showModal(`✨ LEGENDARY BORDER UNLOCKED! (100%)`);
+        localStorage.setItem(`lastBorderShown${uidSuffix}`, "legendary");
+        // Only set as active border if no border was previously set
+        const currentBorder = localStorage.getItem(`profileBorderLevel${uidSuffix}`);
+        if (!currentBorder || currentBorder === 'none') {
+          localStorage.setItem(`profileBorderLevel${uidSuffix}`, "legendary");
+          saveBorderToDatabase("legendary", user);
+        }
+      }
     } else if (claimedCount >= totalMilestones * 0.8) {
-      // 80% complete - platinum border
-      profilePic.style.border = "4px solid transparent";
-      profilePic.style.background =
-        "linear-gradient(white, white) padding-box, linear-gradient(135deg, #e5e4e2, #bfc1c2, #f5f7fa) border-box";
-      profilePic.style.boxShadow = "0 0 18px rgba(229, 228, 226, 0.8)";
-      localStorage.setItem(`profileBorderLevel${uidSuffix}`, "platinum");
-
-      if (claimedCount >= totalMilestones * 0.8 && localStorage.getItem(`lastBorderShown${uidSuffix}`) !== "platinum") {
+      unlockedBorder = 'platinum';
+      const lastBorderShown = localStorage.getItem(`lastBorderShown${uidSuffix}`);
+      if (lastBorderShown !== "platinum") {
         showModal(`💎 PLATINUM BORDER UNLOCKED! (80%+)`);
         localStorage.setItem(`lastBorderShown${uidSuffix}`, "platinum");
+        const currentBorder = localStorage.getItem(`profileBorderLevel${uidSuffix}`);
+        if (!currentBorder || currentBorder === 'none') {
+          localStorage.setItem(`profileBorderLevel${uidSuffix}`, "platinum");
+          saveBorderToDatabase("platinum", user);
+        }
       }
-
     } else if (claimedCount >= totalMilestones * 0.6) {
-      // 60% complete - gold border
-      profilePic.style.border = "4px solid gold";
-      profilePic.style.boxShadow = "0 0 15px rgba(255, 215, 0, 0.6)";
-      localStorage.setItem(`profileBorderLevel${uidSuffix}`, "gold");
-      if (claimedCount >= totalMilestones * 0.6 && localStorage.getItem(`lastBorderShown${uidSuffix}`) !== "gold") {
-        // show modal
+      unlockedBorder = 'gold';
+      const lastBorderShown = localStorage.getItem(`lastBorderShown${uidSuffix}`);
+      if (lastBorderShown !== "gold") {
         showModal(`🥇 GOLD BORDER UNLOCKED! (60%+)`);
         localStorage.setItem(`lastBorderShown${uidSuffix}`, "gold");
+        const currentBorder = localStorage.getItem(`profileBorderLevel${uidSuffix}`);
+        if (!currentBorder || currentBorder === 'none') {
+          localStorage.setItem(`profileBorderLevel${uidSuffix}`, "gold");
+          saveBorderToDatabase("gold", user);
+        }
       }
     } else if (claimedCount >= totalMilestones * 0.4) {
-      // 40% complete - silver border
-      profilePic.style.border = "4px solid silver";
-      profilePic.style.boxShadow = "0 0 10px rgba(192, 192, 192, 0.6)";
-      localStorage.setItem(`profileBorderLevel${uidSuffix}`, "silver");
-      if (claimedCount >= totalMilestones * 0.4 && localStorage.getItem(`lastBorderShown${uidSuffix}`) !== "silver") {
-        // show modal
+      unlockedBorder = 'silver';
+      const lastBorderShown = localStorage.getItem(`lastBorderShown${uidSuffix}`);
+      if (lastBorderShown !== "silver") {
         showModal(`🥈 SILVER BORDER UNLOCKED! (40%+)`);
         localStorage.setItem(`lastBorderShown${uidSuffix}`, "silver");
+        const currentBorder = localStorage.getItem(`profileBorderLevel${uidSuffix}`);
+        if (!currentBorder || currentBorder === 'none') {
+          localStorage.setItem(`profileBorderLevel${uidSuffix}`, "silver");
+          saveBorderToDatabase("silver", user);
+        }
       }
     } else if (claimedCount >= totalMilestones * 0.2) {
-      // 20% complete - bronze border
-      profilePic.style.border = "4px solid #cd7f32";
-      profilePic.style.boxShadow = "0 0 8px rgba(205, 127, 50, 0.5)";
-      localStorage.setItem(`profileBorderLevel${uidSuffix}`, "bronze");
-      if (claimedCount >= totalMilestones * 0.2 && localStorage.getItem(`lastBorderShown${uidSuffix}`) !== "bronze") {
-        // show modal
+      unlockedBorder = 'bronze';
+      const lastBorderShown = localStorage.getItem(`lastBorderShown${uidSuffix}`);
+      if (lastBorderShown !== "bronze") {
         showModal(`🥉 BRONZE BORDER UNLOCKED! (20%+)`);
         localStorage.setItem(`lastBorderShown${uidSuffix}`, "bronze");
+        const currentBorder = localStorage.getItem(`profileBorderLevel${uidSuffix}`);
+        if (!currentBorder || currentBorder === 'none') {
+          localStorage.setItem(`profileBorderLevel${uidSuffix}`, "bronze");
+          saveBorderToDatabase("bronze", user);
+        }
       }
-    } else {
-      console.log(`🎯 Next border at ${Math.ceil(totalMilestones * 0.25)} milestones (currently ${claimedCount})`);
     }
+    
+    // Apply the user's chosen border (not auto-override it)
+    applySavedProfileBorder();
   }
 
   // Apply saved border on page load - but verify user actually earned it
@@ -755,11 +721,13 @@ if (claimedCount >= totalMilestones && lastBorderShown !== "legendary") {
     const profilePic = document.querySelector(".profile-pic");
     if (!profilePic) return;
     
-    // If no border saved for this user, don't apply anything
-    if (!borderLevel) {
-      profilePic.style.border = "";
-      profilePic.style.boxShadow = "";
-      profilePic.style.background = "";
+    // Clear all border styles first
+    profilePic.style.border = "";
+    profilePic.style.boxShadow = "";
+    profilePic.style.background = "";
+    
+    // If no border saved or 'none', leave it clear
+    if (!borderLevel || borderLevel === 'none') {
       return;
     }
 
@@ -767,6 +735,11 @@ if (claimedCount >= totalMilestones && lastBorderShown !== "legendary") {
       case "legendary":
         profilePic.style.border = "4px solid transparent";
         profilePic.style.background = "linear-gradient(white, white) padding-box, linear-gradient(45deg, #ff0000, #ff7f00, #ffff00, #00ff00, #0000ff, #4b0082, #9400d3) border-box";
+        break;
+      case "platinum":
+        profilePic.style.border = "4px solid transparent";
+        profilePic.style.background = "linear-gradient(white, white) padding-box, linear-gradient(135deg, #e5e4e2, #bfc1c2, #f5f7fa) border-box";
+        profilePic.style.boxShadow = "0 0 18px rgba(229, 228, 226, 0.8)";
         break;
       case "gold":
         profilePic.style.border = "4px solid gold";
@@ -802,7 +775,7 @@ if (claimedCount >= totalMilestones && lastBorderShown !== "legendary") {
       (q.author === currentUser.username || q.user_id === currentUser.id)
     ).length;
     localStorage.setItem(`community_posts_count${uidSuffix}`, publishedPosts);
-    console.log(`📊 Milestones: ${publishedPosts} community posts by ${currentUser.username}`);
+
 
     // Bible reading progress
     const chaptersRead = JSON.parse(localStorage.getItem("chaptersRead")) || {};
@@ -813,7 +786,6 @@ if (claimedCount >= totalMilestones && lastBorderShown !== "legendary") {
     }, 0);
     localStorage.setItem(`books_read_count${uidSuffix}`, booksReadCount);
     localStorage.setItem(`chapters_read_count${uidSuffix}`, chaptersReadCount);
-    console.log(`📊 Milestones: ${booksReadCount} books, ${chaptersReadCount} chapters read`);
 
     // Prayers: total prayed (fallback to saved customs)
     const prayersCountStored = parseInt(localStorage.getItem(`prayers_count${uidSuffix}`)) || 0;
@@ -824,7 +796,6 @@ if (claimedCount >= totalMilestones && lastBorderShown !== "legendary") {
     // App shares tracking (already uses uidSuffix in topbar-loader.js)
     const appSharedCount = parseInt(localStorage.getItem(`app_shared_count${uidSuffix}`)) || 0;
     
-    console.log(`📊 Milestones: ${prayersCount} prayers, ${streakDays} day streak, ${appSharedCount} shares`);
   }
 
   updateMilestoneTracking();
@@ -834,11 +805,55 @@ if (claimedCount >= totalMilestones && lastBorderShown !== "legendary") {
   initBorderSelector();
   
 // =============================
-// BORDER SELECTOR
+// BORDER SELECTOR MODAL
 // =============================
+
+// Helper function to save border to database
+async function saveBorderToDatabase(borderLevel, user) {
+  if (!user || !user.id || !user.username) return;
+  
+  // Update localStorage immediately
+  user.profile_border = borderLevel;
+  localStorage.setItem("user", JSON.stringify(user));
+  
+  // Save to database in background (don't block)
+  fetch(`${API_BASE}/users/${user.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ 
+      username: user.username,
+      profile_border: borderLevel 
+    })
+  }).catch(err => {
+    console.log('Border saved locally, will sync when online');
+  });
+}
+
+function openBorderModal() {
+  const modal = document.getElementById('borderSelectorModal');
+  if (modal) {
+    modal.style.display = 'flex';
+    modal.classList.remove('hidden');
+    initBorderSelector();
+  }
+}
+
+function closeBorderModal() {
+  const modal = document.getElementById('borderSelectorModal');
+  if (modal) {
+    modal.style.display = 'none';
+    modal.classList.add('hidden');
+  }
+}
+
 function initBorderSelector() {
   const container = document.getElementById('borderOptions');
+  const progressInfo = document.getElementById('borderProgressInfo');
   if (!container) return;
+  
+  // Clear existing content to prevent duplication
+  container.innerHTML = '';
   
   const user = JSON.parse(localStorage.getItem("user") || "null");
   const uidSuffix = user && user.id ? `:${user.id}` : ":guest";
@@ -849,13 +864,43 @@ function initBorderSelector() {
   
   const currentBorder = localStorage.getItem(`profileBorderLevel${uidSuffix}`) || 'none';
   
+  // Update progress info
+  if (progressInfo) {
+    let nextBorder = null;
+    let nextLabel = "";
+    if (claimedCount < totalMilestones * 0.2) {
+      nextBorder = Math.ceil(totalMilestones * 0.2);
+      nextLabel = "Bronze";
+    } else if (claimedCount < totalMilestones * 0.4) {
+      nextBorder = Math.ceil(totalMilestones * 0.4);
+      nextLabel = "Silver";
+    } else if (claimedCount < totalMilestones * 0.6) {
+      nextBorder = Math.ceil(totalMilestones * 0.6);
+      nextLabel = "Gold";
+    } else if (claimedCount < totalMilestones * 0.8) {
+      nextBorder = Math.ceil(totalMilestones * 0.8);
+      nextLabel = "Platinum";
+    } else if (claimedCount < totalMilestones) {
+      nextBorder = totalMilestones;
+      nextLabel = "Legendary";
+    }
+    
+    if (nextBorder && claimedCount < nextBorder) {
+      progressInfo.innerHTML = `<strong>🎯 Next Border:</strong> ${nextLabel} at ${nextBorder} milestones<br><strong>Current Progress:</strong> ${claimedCount}/${totalMilestones} milestones (${Math.round((claimedCount/totalMilestones)*100)}%)`;
+    } else if (claimedCount >= totalMilestones) {
+      progressInfo.innerHTML = `<strong>🏆 All Borders Unlocked!</strong><br>${claimedCount}/${totalMilestones} milestones completed`;
+    } else {
+      progressInfo.innerHTML = `<strong>Progress:</strong> ${claimedCount}/${totalMilestones} milestones`;
+    }
+  }
+  
   const borders = [
     { id: 'none', label: 'Default', req: 0 },
-    { id: 'bronze', label: '\ud83e\udd49 Bronze', req: Math.ceil(totalMilestones * 0.2) },
-    { id: 'silver', label: '\ud83e\udd48 Silver', req: Math.ceil(totalMilestones * 0.4) },
-    { id: 'gold', label: '\ud83e\udd47 Gold', req: Math.ceil(totalMilestones * 0.6) },
-    { id: 'platinum', label: '\ud83d\udc8e Platinum', req: Math.ceil(totalMilestones * 0.8) },
-    { id: 'legendary', label: '\u2728 Legendary', req: totalMilestones }
+    { id: 'bronze', label: '🥉 Bronze', req: Math.ceil(totalMilestones * 0.2) },
+    { id: 'silver', label: '🥈 Silver', req: Math.ceil(totalMilestones * 0.4) },
+    { id: 'gold', label: '🥇 Gold', req: Math.ceil(totalMilestones * 0.6) },
+    { id: 'platinum', label: '💎 Platinum', req: Math.ceil(totalMilestones * 0.8) },
+    { id: 'legendary', label: '✨ Legendary', req: totalMilestones }
   ];
   
   borders.forEach(border => {
@@ -882,32 +927,45 @@ function initBorderSelector() {
   });
 }
 
+// Export functions to global scope
+window.openBorderModal = openBorderModal;
+window.closeBorderModal = closeBorderModal;
+
 async function selectBorder(borderLevel) {
   const user = JSON.parse(localStorage.getItem("user") || "null");
   if (!user || !user.id) return;
   
   const uidSuffix = `:${user.id}`;
+  const borderName = borderLevel === 'none' ? 'Default' : borderLevel.charAt(0).toUpperCase() + borderLevel.slice(1);
+  
+  // Update immediately for instant feedback
   localStorage.setItem(`profileBorderLevel${uidSuffix}`, borderLevel);
+  user.profile_border = borderLevel;
+  localStorage.setItem("user", JSON.stringify(user));
   
-  // Save to database
-  try {
-    await fetch(`${API_BASE}/users/${user.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ profile_border: borderLevel })
-    });
-  } catch (err) {
-    console.error('Failed to save border:', err);
-  }
-  
-  // Reapply border
+  // Apply changes to UI immediately
   applySavedProfileBorder();
-  
-  // Refresh selector
+  if (window.updateTopbar) {
+    window.updateTopbar(true, user);
+  }
   initBorderSelector();
   
-  showModal(`\u2705 Border changed to ${borderLevel}!`);
+  // Close modal and show confirmation immediately
+  closeBorderModal();
+  showModal(`✅ Border changed to ${borderName}!`);
+  
+  // Save to database in background (don't block UI)
+  fetch(`${API_BASE}/users/${user.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ 
+      username: user.username,
+      profile_border: borderLevel 
+    })
+  }).catch(err => {
+    console.log('Border saved locally, will sync when online');
+  });
 }
 
 window.selectBorder = selectBorder;

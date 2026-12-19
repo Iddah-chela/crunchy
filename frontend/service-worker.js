@@ -1,4 +1,4 @@
-const CACHE_NAME = "holyverse-cache-v21";
+const CACHE_NAME = "holyverse-cache-v24";
 const urlsToCache = [
   "/",
   "/index.html",
@@ -131,16 +131,18 @@ self.addEventListener("fetch", (event) => {
   // Handle pages (navigation requests)
 if (event.request.mode === "navigate") {
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-
-      return fetch(event.request)
-        .then((response) => response)
-        .catch(() => caches.match("/offline.html"));
-    })
+    fetch(event.request)
+      .then((response) => {
+        const clone = response.clone();
+        caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
+        return response;
+      })
+      .catch(() => caches.match(event.request).then(c => c || caches.match("/offline.html")))
   );
   return;
 }
+
+
 
 
 

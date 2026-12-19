@@ -1,6 +1,5 @@
 
 
-console.log("Topbar loaded on", window.location.pathname);
 
 function showModal(message) {
   const modal = document.getElementById("appModal");
@@ -65,18 +64,39 @@ const savedUser = localStorage.getItem("user");
 if (savedUser) {
   const user = JSON.parse(savedUser);
   isLoggedIn = true;
+  // Also get border from localStorage if available
+  const uidSuffix = user.id ? `:${user.id}` : ":guest";
+  const savedBorder = localStorage.getItem(`profileBorderLevel${uidSuffix}`);
+  if (savedBorder && !user.profile_border) {
+    user.profile_border = savedBorder;
+  }
   updateTopbar(true, user);
 } else {
   // only fetch if not offline
   if (navigator.onLine) {
-    fetch(`${API_BASE}/me`, {
-      method: "GET",
-      credentials: "include"
-    })
+    // Use fetchWithWarning if available, otherwise plain fetch
+    const fetchMethod = window.fetchWithWarning || fetch;
+    const fetchPromise = window.fetchWithWarning ? 
+      window.fetchWithWarning(`${API_BASE}/me`, {
+        method: "GET",
+        credentials: "include"
+      }, 3000) :
+      fetch(`${API_BASE}/me`, {
+        method: "GET",
+        credentials: "include"
+      });
+    
+    fetchPromise
       .then(async res => {
         if (!res.ok) throw new Error("Not logged in");
         const data = await res.json();
         isLoggedIn = true;
+        // Check localStorage for border if not in database
+        const uidSuffix = data.id ? `:${data.id}` : ":guest";
+        const savedBorder = localStorage.getItem(`profileBorderLevel${uidSuffix}`);
+        if (savedBorder && !data.profile_border) {
+          data.profile_border = savedBorder;
+        }
         localStorage.setItem("user", JSON.stringify(data));
         updateTopbar(true, data);
       })
@@ -84,6 +104,11 @@ if (savedUser) {
   } else {
     updateTopbar(false, null); // offline & no saved user
   }
+}
+
+// Keep backend alive using utility function
+if (window.keepBackendAlive && navigator.onLine) {
+  window.keepBackendAlive(API_BASE, 10 * 60 * 1000);
 }
 
   function updateTopbar(isLoggedIn, user) {
@@ -97,11 +122,70 @@ if (savedUser) {
   if (profileBtn) profileBtn.style.display = isLoggedIn ? "block" : "none";
   if (streakDisplay) streakDisplay.style.display = isLoggedIn ? "flex" : "none";
 
-  // Add profile pic
-  if (isLoggedIn && user?.profilePic) {
+  // Add profile pic and border
+  if (isLoggedIn && profileBtn) {
     let img = profileBtn.querySelector("img");
-    img.src = user.profilePic || "/images/default-avatar.png";
+    if (img && user) {
+      // Set profile picture
+      img.src = user.profile_pic || user.profilePic || "/images/default-avatar.png";
+      
+      // Apply border - ALWAYS check localStorage directly
+      const uidSuffix = user.id ? `:${user.id}` : ":guest";
+      const localBorder = localStorage.getItem(`profileBorderLevel${uidSuffix}`);
+      const borderLevel = localBorder || user.profile_border || 'none';
+      
+      // Clear existing styles
+      img.style.border = "";
+      img.style.boxShadow = "";
+      img.style.background = "";
+      
+      // Apply border style
+      if (borderLevel && borderLevel !== 'none') {
+        const borderStyles = applyBorderStyle(borderLevel);
+        if (borderStyles) {
+          // Parse the style string and apply individual properties
+          const styleObj = parseStyleString(borderStyles);
+          Object.keys(styleObj).forEach(prop => {
+            img.style[prop] = styleObj[prop];
+          });
+        }
+      }
+    }
   }
+}
+  window.updateTopbar = updateTopbar;
+
+function applyBorderStyle(borderLevel) {
+  switch(borderLevel) {
+    case 'legendary':
+      return 'border:4px solid transparent; background:linear-gradient(white, white) padding-box, linear-gradient(45deg, #ff0000, #ff7f00, #ffff00, #00ff00, #0000ff, #4b0082, #9400d3) border-box;';
+    case 'platinum':
+      return 'border:4px solid transparent; background:linear-gradient(white, white) padding-box, linear-gradient(135deg, #e5e4e2, #bfc1c2, #f5f7fa) border-box; box-shadow:0 0 18px rgba(229,228,226,0.8);';
+    case 'gold':
+      return 'border:4px solid gold; box-shadow:0 0 15px rgba(255,215,0,0.6);';
+    case 'silver':
+      return 'border:4px solid silver; box-shadow:0 0 10px rgba(192,192,192,0.6);';
+    case 'bronze':
+      return 'border:4px solid #cd7f32; box-shadow:0 0 8px rgba(205,127,50,0.5);';
+    default:
+      return '';
+  }
+}
+
+function parseStyleString(styleStr) {
+  const styleObj = {};
+  const parts = styleStr.split(';');
+  parts.forEach(part => {
+    if (part.trim()) {
+      const [prop, value] = part.split(':').map(s => s.trim());
+      if (prop && value) {
+        // Convert CSS property names to camelCase
+        const camelProp = prop.replace(/-([a-z])/g, (g) => g[1].toUpperCase());
+        styleObj[camelProp] = value;
+      }
+    }
+  });
+  return styleObj;
 }
 
   // Settings modal logic
@@ -323,12 +407,15 @@ function checkStreak() {
 // Run it on page load
 checkStreak();
 
-console.log("script loaded");
-
 // Register service worker
-navigator.serviceWorker.register("/service-worker.js").then(reg => {
-  return Notification.requestPermission().then(permission => {
-    if (permission === "granted") {
+if ("serviceWorker" in navigator && "PushManager" in window) {
+  navigator.serviceWorker.ready.then(reg => {
+    return Notification.requestPermission().then(permission => {
+      if (permission !== "granted") {
+        console.warn("Subscription failed or permission denied.");
+        return null;
+      }
+
       const vapidKey = "BDF7aki5ACDWUSBFkGU_2pEPDWjXPOLU01hb6DAh1Vog5XJwPSuXhGR5AT289QEt8yw0Xw7c40V46RBjFYYRb2k";
       const convertedKey = urlBase64ToUint8Array(vapidKey);
 
@@ -336,26 +423,23 @@ navigator.serviceWorker.register("/service-worker.js").then(reg => {
         userVisibleOnly: true,
         applicationServerKey: convertedKey
       });
-    }
-  });
-}).then(sub => {
-  if (!sub) return console.warn("Subscription failed or permission denied.");
+    });
+  }).then(sub => {
+    if (!sub) return;
 
-  console.log("Subscription:", sub);
-  window.API_BASE = window.API_BASE || (window.location.hostname === "localhost"
-    ? ""
-    : "https://holyverse-s5s1.onrender.com");
-  const API_BASE = window.API_BASE;
+    window.API_BASE = window.API_BASE || (window.location.hostname === "localhost"
+      ? ""
+      : "https://holyverse-s5s1.onrender.com");
+    const API_BASE = window.API_BASE;
 
-
-  // send sub to backend to store for this user
-  fetch(`${API_BASE}/subscribe`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(sub),
-    credentials: "include"
-  });
-});
+    fetch(`${API_BASE}/subscribe`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(sub),
+      credentials: "include"
+    }).catch(err => console.warn("Failed to save push subscription", err));
+  }).catch(err => console.warn("Push subscription unavailable", err));
+}
 
 function urlBase64ToUint8Array(base64String) {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -557,7 +641,6 @@ async function callHeartbeat() {
     }
     const data = await res.json();
     // optional: use data.hoursSince or data.sentWelcomeBack to show UI
-    console.log("heartbeat ok:", data);
   } catch (err) {
     console.warn("heartbeat failed", err);
   }

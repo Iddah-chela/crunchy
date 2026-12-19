@@ -16,7 +16,6 @@ const API_BASE = window.API_BASE;
 // ensure user is signed in
 const currentUser = JSON.parse(storage.getItem("user")) || {};
 if (!currentUser) {
-  console.log("Not logged in, skipping backend load");
   
 }
 
@@ -48,7 +47,6 @@ function updateCommunityPostCount() {
   const published = questions.filter(q => !q.draft).length;
   try {
     localStorage.setItem("community_posts_count", published);
-    console.log(`💬 Community posts count updated to ${published}`);
   } catch (e) {
     // ignore storage errors (private browsing)
   }
@@ -138,7 +136,6 @@ async function getIntentFromWit(text) {
     });
     const data = await response.json();
     const intent = data.intents?.[0]?.name;
-    console.log("Wit intent:", intent);
     return intent || null;
   } catch (e) {
     console.warn("Wit.ai call failed:", e);
@@ -248,7 +245,6 @@ function reopenReplyBox() {
 // ---------- Load from backend (new behavior) ----------
 async function loadFromBackend() {
   if (!currentUser) {
-    console.log("Not logged in, skipping backend load");
     renderQuestions();
     return;
   }
@@ -492,7 +488,6 @@ async function addQuestion(text, imageFile = null, imageDataUrl = null) {
   renderQuestions();
 
   if (draft) {
-    console.log("Saved as draft, will retry later");
     return;
   }
 
@@ -505,8 +500,6 @@ async function addQuestion(text, imageFile = null, imageDataUrl = null) {
       imageFile,
       imageDataUrl
     });
-
-    console.log("Saved to backend:", data);
 
     
     // replace temp local id with backend id & update image URL if backend returned one
@@ -1228,7 +1221,6 @@ window.addEventListener("DOMContentLoaded", async () => {
       }
     }
   } catch (err) {
-    console.log('Age check skipped - user not logged in');
   }
   
   loadFromBackend();

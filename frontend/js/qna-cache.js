@@ -233,15 +233,12 @@ const QNA_CACHE = {
   async backgroundSync() {
     // Check if online
     if (!navigator.onLine) {
-      console.log("Offline - skipping sync");
       return;
     }
     
-    console.log("Starting background sync...");
     const result = await this.syncFromServer();
     
     if (result.success) {
-      console.log(`Sync complete: ${result.updated} questions updated`);
       
       // Trigger UI update if loadUserQuestions exists
       if (typeof window.loadUserQuestions === 'function') {
@@ -300,11 +297,9 @@ const QNA_CACHE = {
     
     if (!hasCached) {
       // First time - show loading and do full sync
-      console.log("First run - fetching Q&A data...");
       await QNA_CACHE.syncFromServer();
     } else {
       // Have cached data - use it immediately and sync in background
-      console.log("Loading from cache...");
       setTimeout(() => {
         QNA_CACHE.backgroundSync();
       }, 1000); // Sync after 1 second

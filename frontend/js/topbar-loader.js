@@ -416,18 +416,15 @@ shareToggle.addEventListener("click", (e) => {
 
 
     copyLink.addEventListener("click", async () => {
-      console.log("🔗 Copy link clicked");
       try {
         await navigator.clipboard.writeText(appUrl);
         showModal("Link copied! Share anywhere ✨");
-        console.log("📋 Clipboard write successful, tracking share...");
         // Track app share for milestone
         const user = JSON.parse(localStorage.getItem("user") || "null");
         if (user && user.id) {
           const uidSuffix = `:${user.id}`;
           const currentCount = parseInt(localStorage.getItem(`app_shared_count${uidSuffix}`) || "0");
           localStorage.setItem(`app_shared_count${uidSuffix}`, currentCount + 1);
-          console.log(`📤 App share tracked! Count: ${currentCount + 1}`);
         } else {
           console.warn("⚠️ App share not tracked - user not logged in");
         }
@@ -437,7 +434,6 @@ shareToggle.addEventListener("click", (e) => {
     });
 
     nativeShare.addEventListener("click", async () => {
-      console.log("📱 Native share clicked");
       if (navigator.share) {
         try {
           await navigator.share({
@@ -445,19 +441,16 @@ shareToggle.addEventListener("click", (e) => {
             text: "✨ A faith app for daily verses, prayer, and community 🙏",
             url: appUrl
           });
-          console.log("✅ Share completed, tracking...");
           // Track app share for milestone
           const user = JSON.parse(localStorage.getItem("user") || "null");
           if (user && user.id) {
             const uidSuffix = `:${user.id}`;
             const currentCount = parseInt(localStorage.getItem(`app_shared_count${uidSuffix}`) || "0");
             localStorage.setItem(`app_shared_count${uidSuffix}`, currentCount + 1);
-            console.log(`📤 App share tracked! Count: ${currentCount + 1}`);
           } else {
             console.warn("⚠️ App share not tracked - user not logged in");
           }
         } catch (err) {
-          console.log("Share canceled:", err);
         }
       } else {
         showModal("Your browser doesn't support native sharing. Try copying the link instead.");
@@ -469,14 +462,12 @@ shareToggle.addEventListener("click", (e) => {
     socialShareLinks.forEach(link => {
       link.addEventListener('click', () => {
         const platform = link.getAttribute('data-brand') || 'Unknown';
-        console.log(`🔗 ${platform} share clicked`);
         
         const user = JSON.parse(localStorage.getItem("user") || "null");
         if (user && user.id) {
           const uidSuffix = `:${user.id}`;
           const currentCount = parseInt(localStorage.getItem(`app_shared_count${uidSuffix}`) || "0");
           localStorage.setItem(`app_shared_count${uidSuffix}`, currentCount + 1);
-          console.log(`📤 App share tracked! Count: ${currentCount + 1} (via ${platform})`);
         } else {
           console.warn("⚠️ App share not tracked - user not logged in");
         }
@@ -488,14 +479,12 @@ shareToggle.addEventListener("click", (e) => {
     emailSms.forEach(link => {
       link.addEventListener('click', () => {
         const platform = link.getAttribute('data-brand') || 'Unknown';
-        console.log(`📧 ${platform} share clicked`);
         
         const user = JSON.parse(localStorage.getItem("user") || "null");
         if (user && user.id) {
           const uidSuffix = `:${user.id}`;
           const currentCount = parseInt(localStorage.getItem(`app_shared_count${uidSuffix}`) || "0");
           localStorage.setItem(`app_shared_count${uidSuffix}`, currentCount + 1);
-          console.log(`📤 App share tracked! Count: ${currentCount + 1} (via ${platform})`);
         } else {
           console.warn("⚠️ App share not tracked - user not logged in");
         }
@@ -611,7 +600,6 @@ fetch('bottombar.html')
   .then(response => response.text())
   .then(html => {
     if (!document.getElementById('bottom-bar')) {
-      console.log("No bottom bar container found");
       return;
     }
     document.getElementById('bottom-bar').innerHTML = html;

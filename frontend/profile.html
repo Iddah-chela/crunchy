@@ -78,14 +78,20 @@
   </div>
 </section>
 
-<!-- Border Selector Section -->
-<section class="border-selector-section" style="margin-top: 32px; text-align: center;">
-  <h3 style="margin-bottom: 16px;">🎨 Profile Border</h3>
-  <p style="margin-bottom: 16px; opacity: 0.8; font-size: 0.9rem;">Choose your profile border (only borders you've earned)</p>
-  <div id="borderOptions" class="border-options" style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-bottom: 16px;">
-    <!-- Dynamically populated -->
+<!-- Border Selector Modal -->
+<div id="borderSelectorModal" class="custom-modal hidden" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); backdrop-filter: blur(4px); z-index: 9999; align-items: center; justify-content: center;">
+  <div class="modal-content" style="max-width: 500px; text-align: center; background: var(--bg-color); padding: 2rem; border-radius: 16px; box-shadow: 0 8px 32px rgba(0,0,0,0.5); border: 2px solid var(--accent);">
+    <span class="close" onclick="closeBorderModal()" style="position: absolute; top: 1rem; right: 1rem; font-size: 2rem; cursor: pointer; color: var(--text-color);">&times;</span>
+    <h3 style="margin-bottom: 16px;">🎨 Profile Border</h3>
+    <div id="borderProgressInfo" style="margin-bottom: 20px; padding: 12px; background: rgba(255,107,53,0.1); border-radius: 8px; font-size: 0.9rem;">
+      <!-- Progress info will be inserted here -->
+    </div>
+    <p style="margin-bottom: 16px; opacity: 0.8; font-size: 0.9rem;">Choose your profile border (only borders you've earned)</p>
+    <div id="borderOptions" class="border-options" style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-bottom: 16px;">
+      <!-- Dynamically populated -->
+    </div>
   </div>
-</section>
+</div>
 
 <!-- Delete Account Section -->
 <section class="delete-account-section" style="margin-top: 48px; text-align: center;">

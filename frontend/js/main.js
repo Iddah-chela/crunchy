@@ -75,7 +75,6 @@ function getQuestionsListLocal() {
 let _allVersesCache = null;
 async function getAllVersesLocal(forceReload = false) {
   if (_allVersesCache && !forceReload) {
-    console.log("⚡ Using cached _allVersesCache");
     return _allVersesCache;
   }
   if (_allVersesCache && !forceReload) return _allVersesCache;
@@ -670,8 +669,6 @@ window.onload = function () {
     if (window.location.pathname.includes("favorites.html")) {
       suggestMoreFromFavoriteTags();
       const scores = buildTagScoresFromFavorites();
-      console.log("Tag scores from favorites (manual log):", scores);
-      console.table(scores);
     }
 
 };
@@ -934,13 +931,11 @@ let userQuestionsLoaded = false;
 async function loadUserQuestions() {
   // Prevent multiple loads
   if (userQuestionsLoaded) {
-    console.log("User questions already loaded, skipping...");
     return;
   }
   
   try {
     // Force full sync without last_sync parameter to get all questions
-    console.log("Loading user questions from:", `${API_BASE}/api/qna/sync`);
     const response = await fetch(`${API_BASE}/api/qna/sync`); // No last_sync parameter
     
     if (!response.ok) {
@@ -951,28 +946,16 @@ async function loadUserQuestions() {
     }
     
     const data = await response.json();
-    console.log("Raw API response:", data);;
     let { questions } = data;
     
     // Filter to only show user-submitted questions (those with question_id starting with "user_q")
     if (questions && questions.length > 0) {
-      // Log first few questions to see their structure
-      console.log("Sample questions:", questions.slice(0, 3).map(q => ({ id: q.id, question_id: q.question_id, text: q.question_text })));
-      
       questions = questions.filter(q => q.question_id && q.question_id.startsWith("user_q"));
-      console.log(`Filtered to ${questions.length} user-submitted questions`);
-      
-      if (questions.length > 0) {
-        console.log("User questions:", questions.map(q => ({ id: q.id, question_id: q.question_id, text: q.question_text })));
-      }
     }
     
     if (!questions || questions.length === 0) {
-      console.log("No user questions found");
       return; // Don't show section if no questions
     }
-    
-    console.log(`Found ${questions.length} user questions`);
     
     // Show the section
     document.getElementById("userQuestionsSection").style.display = "block";
@@ -982,7 +965,6 @@ async function loadUserQuestions() {
     container.innerHTML = "";
     
     questions.forEach((q, index) => {
-      console.log("Rendering question:", q);
       const button = document.createElement("button");
       button.className = "question-btn user-submitted-btn";
       button.id = `user_q${index}`;
@@ -991,8 +973,6 @@ async function loadUserQuestions() {
       button.onclick = () => showUserQuestionVerses(q);
       container.appendChild(button);
     });
-    
-    console.log(`Rendered ${questions.length} question buttons`);
     
     // Mark as loaded to prevent duplicate renders
     userQuestionsLoaded = true;
@@ -1018,8 +998,6 @@ function closeVerse() {
 
 // Show verses for user-submitted question (like regular questions)
 function showUserQuestionVerses(question) {
-  console.log("showUserQuestionVerses called with:", question);
-  console.log("Verses in question:", question.verses);
   
   if (!question.verses || question.verses.length === 0) {
     showModal("No verses available for this question yet.");
@@ -1028,7 +1006,6 @@ function showUserQuestionVerses(question) {
   
   // Pick a random verse from the question (like regular questions do)
   const randomVerse = question.verses[Math.floor(Math.random() * question.verses.length)];
-  console.log("Selected random verse:", randomVerse);
   
   const display = document.getElementById("versedisplay");
   const overlay = document.getElementById("overlay");
@@ -1074,7 +1051,6 @@ function showUserQuestionVerses(question) {
     qkey: question.question_id
   }, randomVerse.tags?.[0] || verseTheme);
   
-  console.log("Displayed user question verse:", question.question_text);
 }
 
 // Make functions globally available FIRST
@@ -1083,7 +1059,6 @@ window.showUserQuestionVerses = showUserQuestionVerses;
 
 // Load user questions when page loads
 window.addEventListener("load", () => {
-  console.log("=== HOME.JS LOADED - Calling loadUserQuestions ===");
   setTimeout(() => {
     loadUserQuestions();
   }, 2000); // Wait 2 seconds for qna-cache to finish
@@ -1092,14 +1067,12 @@ window.addEventListener("load", () => {
 // Also call after DOM is ready
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', () => {
-    console.log("=== DOM READY - Will load user questions in 3 seconds ===");
     setTimeout(() => {
       loadUserQuestions();
     }, 3000);
   });
 } else {
   // DOM already loaded
-  console.log("=== DOM ALREADY READY - Loading user questions in 3 seconds ===");
   setTimeout(() => {
     loadUserQuestions();
   }, 3000);

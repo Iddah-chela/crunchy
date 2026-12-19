@@ -124,6 +124,16 @@ if (isProd) {
 const sessionMiddleware = session(sessionOptions);
 app.use(sessionMiddleware);
 
+app.get("/", (req, res) => {
+  res.status(200).json({
+    name: "Holy Verse API",
+    status: "ok"
+  });
+});
+
+app.get("/health", (req, res) => {
+  res.status(200).json({ status: "ok" });
+});
 
 
 

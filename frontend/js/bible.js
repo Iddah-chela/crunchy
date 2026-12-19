@@ -106,10 +106,8 @@ async function restoreLastReadState() {
   const savedVersion = localStorage.getItem('bibleVersion') || DEFAULT_VERSION;
   currentVersion = savedVersion;
   versionSelect.value = savedVersion;
-  // Try to restore last read state, else show book list
-  if (!(await restoreLastReadState())) {
-    renderBookList('ot');
-  }
+  // Handle deep link or restore last read state, else show book list
+  await handleDeepLinkOrLastRead();
 })();
 
 
@@ -193,9 +191,10 @@ async function handleDeepLinkOrLastRead() {
   const params = new URLSearchParams(window.location.search);
   const refParam = params.get("ref");
   if (refParam) {
-    const refMatch = refParam.match(/^(.+?)\s+(\d+):(\d+)$/);
+    // Support both single verses (Genesis 1:1) and ranges (2 Peter 1:5-8)
+    const refMatch = refParam.match(/^(.+?)\s+(\d+):(\d+)(?:-(\d+))?$/);
     if (refMatch) {
-      const [, rawBook, chapterStr, verseStr] = refMatch;
+      const [, rawBook, chapterStr, startVerseStr, endVerseStr] = refMatch;
       const chapterIdx = parseInt(chapterStr, 10) - 1;
       const wanted = normalizeName(rawBook);
 
@@ -208,10 +207,19 @@ async function handleDeepLinkOrLastRead() {
       if (matchedName) {
         await renderChapters(matchedName);
         await renderVerses(matchedName, chapterIdx);
-        // scroll to verse after render
-        const ref = `${matchedName} ${chapterStr}:${verseStr}`;
-        const expectedId = ref.replace(/\s+/g, "_").replace(":", "_");
-        waitForElementAndHighlight(expectedId);
+        
+        // Handle verse range or single verse
+        if (endVerseStr) {
+          // Range like 5-8
+          const startVerse = parseInt(startVerseStr, 10);
+          const endVerse = parseInt(endVerseStr, 10);
+          waitForRangeAndHighlight(matchedName, chapterStr, startVerse, endVerse);
+        } else {
+          // Single verse
+          const ref = `${matchedName} ${chapterStr}:${startVerseStr}`;
+          const expectedId = ref.replace(/\s+/g, "_").replace(":", "_");
+          waitForElementAndHighlight(expectedId);
+        }
         return;
       }
     }
@@ -254,6 +262,43 @@ async function waitForElementAndHighlight(id, timeout = 5000, interval = 60) {
         return resolve(el);
       }
       if (Date.now() - start > timeout) return reject(new Error("Timeout waiting for " + id));
+      setTimeout(check, interval);
+    };
+    check();
+  }).catch(e => console.warn(e));
+}
+
+async function waitForRangeAndHighlight(bookName, chapterStr, startVerse, endVerse, timeout = 5000, interval = 60) {
+  const start = Date.now();
+  return new Promise((resolve, reject) => {
+    const check = () => {
+      // Try to find all verses in the range
+      const verseIds = [];
+      for (let v = startVerse; v <= endVerse; v++) {
+        const ref = `${bookName} ${chapterStr}:${v}`;
+        const id = ref.replace(/\s+/g, "_").replace(":", "_");
+        const el = document.getElementById(id);
+        if (el) {
+          verseIds.push({ id, el });
+        }
+      }
+      
+      if (verseIds.length > 0) {
+        // Scroll to the first verse
+        verseIds[0].el.scrollIntoView({ behavior: "smooth", block: "center" });
+        
+        // Highlight all verses in range
+        verseIds.forEach(({ el }) => {
+          el.classList.add("jump-highlight");
+          setTimeout(() => el.classList.remove("jump-highlight"), 2200);
+        });
+        
+        return resolve(verseIds);
+      }
+      
+      if (Date.now() - start > timeout) {
+        return reject(new Error(`Timeout waiting for verses ${bookName} ${chapterStr}:${startVerse}-${endVerse}`));
+      }
       setTimeout(check, interval);
     };
     check();

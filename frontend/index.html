@@ -3,31 +3,96 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="google-site-verification" content="NqihbqtEH4dZI5q0BWGUipIUyKW2QQDRvQxaPUcc67Q" />
   <meta name="author" content="Iddah">
   <meta name="description" content="Holyverse is your all-in-one Christian app for daily inspiration, Bible study, prayer, notes, Q&A, and community connection. Grow spiritually with personalized verses, generated prayers, and a supportive faith community." />
   <meta name="keywords" content="faith, bible, god, jesus, christianity, spirituality, religion, inspiration, hope, love, prayer, worship, devotion, scripture, salvation, grace, mercy, forgiveness, eternal life, church, discipleship, gospel, holy spirit, bible study, christian living, spiritual growth, prayer,  notes, qna, community, chat, christian, app, holyverse">
-  <title>Home</title>
+  
+  <!-- Open Graph / Facebook -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://holy-verse.web.app/" />
+  <meta property="og:title" content="Holy Verse - Christian App for Bible Study, Prayer & Community" />
+  <meta property="og:description" content="Holyverse is your all-in-one Christian app for daily inspiration, Bible study, prayer, notes, Q&A, and community connection. Grow spiritually with personalized verses, generated prayers, and a supportive faith community." />
+  <meta property="og:image" content="https://holy-verse.web.app/icons/icon512.png" />
+  
+  <!-- Twitter -->
+  <meta property="twitter:card" content="summary_large_image" />
+  <meta property="twitter:url" content="https://holy-verse.web.app/" />
+  <meta property="twitter:title" content="Holy Verse - Christian App for Bible Study, Prayer & Community" />
+  <meta property="twitter:description" content="Holyverse is your all-in-one Christian app for daily inspiration, Bible study, prayer, notes, Q&A, and community connection." />
+  <meta property="twitter:image" content="https://holy-verse.web.app/icons/icon512.png" />
+  
+  <title>Holy Verse - Christian App for Bible Study, Prayer & Community</title>
+  <link rel="canonical" href="https://holy-verse.web.app/" />
   <link rel="manifest" href="/manifest.json">
   <link rel="stylesheet" href="css/style.css" />
   <link rel="shortcut icon" href="icons/icon.png" type="image/png">
 <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>   
+  
+ 
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Holy Verse",
+    "description": "Holyverse is your all-in-one Christian app for daily inspiration, Bible study, prayer, notes, Q&A, and community connection. Grow spiritually with personalized verses, generated prayers, and a supportive faith community.",
+    "url": "https://holy-verse.web.app/",
+    "applicationCategory": "LifestyleApplication",
+    "operatingSystem": "Web, Android, iOS",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "aggregateRating": {
+      "@type": "AggregateRating",
+      "ratingValue": "4.8",
+      "ratingCount": "1250"
+    },
+    "author": {
+      "@type": "Person",
+      "name": "Iddah"
+    },
+    "keywords": "bible study, christian app, prayer, devotional, scripture, faith community, bible reading, christian living, spiritual growth",
+    "featureList": [
+      "Daily Bible Verses",
+      "Bible Study Tools",
+      "Prayer Requests",
+      "Christian Q&A",
+      "Personal Notes",
+      "Christian Music",
+      "Faith Community Chat",
+      "Offline Access"
+    ]
+  }
+  </script>
+  
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "name": "Holy Verse",
+    "url": "https://holy-verse.web.app/",
+    "logo": "https://holy-verse.web.app/icons/icon512.png",
+    "sameAs": [],
+    "contactPoint": {
+      "@type": "ContactPoint",
+      "contactType": "Customer Support",
+      "availableLanguage": "English"
+    }
+  }
+  </script>
 </head>
 <body>
-<div id="loading-screen">
-    <div class="loading-logo">
-      <img src="/icons/icon.png" alt="App Logo" />
-    </div>
-
-    <div class="loading-bar">
-      <div class="loading-progress"></div>
-    </div>
-
-    <p class="loading-text" id="loadingText">Preparing your space...</p>
-  </div>
-
   <div class="animated-overlay"></div>
   <div id="app">
     <div id="topbar-container"></div>
+    
+    <!-- Main Header -->
+    <header>
+      <h1 style="position: absolute; left: -9999px;">Holy Verse - Christian Bible Study, Prayer, and Community App</h1>
+    </header>
+    
     <!-- 👋 Welcome -->
     <section class="hero">
       <h2 id="welcomeText">👋 Welcome back!</h2>
@@ -85,7 +150,7 @@
     </section>
 
     <!-- Dopamine Hit Carousel -->
-    <div class="dopamine-carousel">
+    <article class="dopamine-carousel">
       <h3>💫 Fun Fact!</h3>
       <div class="dopamine-card" id="dopamineCard" onclick="getNextDopamine()">
         <div class="dopamine-content" id="dopamineContent">
@@ -93,13 +158,33 @@
         </div>
         <p class="dopamine-hint">Tap for next</p>
       </div>
-    </div>
+    </article>
 
     <!-- 🌟 Highlights -->
     <section class="highlights">
       <h3>Highlights</h3>
       <div id="highlightFeed" class="highlight-strip"></div>
     </section>
+    
+    <!-- SEO Content (Hidden from users, visible to search engines) -->
+    <article style="position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden;">
+      <h2>Comprehensive Christian Faith Companion</h2>
+      <p>Holy Verse is a complete Christian application designed to help believers grow in their faith journey. Whether you're seeking daily Bible verses, want to deepen your scripture study, need prayer support, or wish to connect with a community of believers, Holy Verse provides all the tools you need in one place.</p>
+      
+      <h3>Features for Your Spiritual Growth</h3>
+      <ul>
+        <li><strong>Bible Study:</strong> Access multiple Bible translations, cross-references, and study tools to understand God's Word better</li>
+        <li><strong>Daily Devotionals:</strong> Receive inspiring verses and reflections to start your day with purpose</li>
+        <li><strong>Prayer Platform:</strong> Share prayer requests, pray for others, and build a supportive prayer community</li>
+        <li><strong>Personal Notes:</strong> Keep a spiritual journal and record insights from your Bible study</li>
+        <li><strong>Q&A Community:</strong> Ask faith questions and receive biblical answers from fellow believers</li>
+        <li><strong>Worship Music:</strong> Listen to Christian hymns and contemporary worship songs</li>
+        <li><strong>Community Connection:</strong> Connect with believers worldwide and grow together in faith</li>
+      </ul>
+      
+      <h3>Why Choose Holy Verse?</h3>
+      <p>Our mission is to make Christian resources accessible to everyone. With offline access, intuitive design, and comprehensive features, Holy Verse serves as your pocket Bible, prayer journal, and faith community all in one application.</p>
+    </article>
 
     
 

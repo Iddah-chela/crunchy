@@ -29,6 +29,7 @@ function switchAdminTab(tabName, btnElem) {
     'questions': 'questionsTab',
     'testimonies': 'testimoniesTab',
     'reports': 'reportsTab',
+    'stats': 'statsTab',
     'push': 'pushTab'
   };
 
@@ -48,6 +49,8 @@ function switchAdminTab(tabName, btnElem) {
     loadPendingTestimonies();
   } else if (tabName === 'reports') {
     loadPendingReports();
+  } else if (tabName === 'stats') {
+    loadStats();
   } else if (tabName === 'push') {
     loadPushTester();
   }
@@ -251,12 +254,37 @@ async function loadPendingReports() {
     reports.forEach(r => {
       const card = document.createElement("div");
       card.className = "admin-card";
+      
+      // Get post content if available
+      const post = r.community_questions;
+      let postContentHTML = '';
+      
+      if (post) {
+        postContentHTML = `
+          <div style="margin: 12px 0; padding: 12px; background: rgba(255,107,53,0.1); border-radius: 8px; border-left: 3px solid var(--accent);">
+            <p style="margin-bottom: 8px;"><strong>Posted by User ID:</strong> ${post.user_id || 'Unknown'}</p>
+            ${post.title ? `<p style="margin-bottom: 8px;"><strong>Title:</strong> ${escapeHtml(post.title)}</p>` : ''}
+            <p style="margin-bottom: 8px;"><strong>Post content:</strong></p>
+            <p style="padding: 8px; background: rgba(0,0,0,0.2); border-radius: 4px; white-space: pre-wrap;">${escapeHtml(post.body || 'No text content')}</p>
+            ${post.image ? `
+              <div style="margin-top: 12px;">
+                <strong>Attached image:</strong><br>
+                <img src="${post.image}" alt="Post image" style="max-width: 100%; max-height: 300px; margin-top: 8px; border-radius: 8px; object-fit: contain;">
+              </div>
+            ` : ''}
+          </div>
+        `;
+      } else {
+        postContentHTML = `<p style="opacity: 0.6; font-style: italic;">⚠️ Content not found or deleted</p>`;
+      }
+      
       card.innerHTML = `
         <div class="admin-card-header">
           <span><strong>${r.content_type}</strong> reported</span>
           <span class="category-badge">${r.reason}</span>
         </div>
-        <p>Content ID: ${r.content_id}</p>
+        <p><strong>Content ID:</strong> ${r.content_id}</p>
+        ${postContentHTML}
         <div class="admin-actions">
           <button class="innerbtn" onclick="reviewReport('${r.id}', 'restore')">Restore</button>
           <button class="innerbtn reject-btn" onclick="reviewReport('${r.id}', 'delete')">Delete</button>
@@ -269,6 +297,13 @@ async function loadPendingReports() {
   } catch (error) {
     console.error("Error loading reports:", error);
   }
+}
+
+// Helper function to escape HTML
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
 }
 
 async function reviewReport(id, action) {
@@ -317,4 +352,78 @@ window.addEventListener("DOMContentLoaded", () => {
 
 function loadPushTester() {
   // nothing heavy to load; handler already bound on DOMContentLoaded
+}
+
+// ============================================
+// STATS
+// ============================================
+
+async function loadStats() {
+  const container = document.getElementById('statsContainer');
+  if (!container) return;
+  
+  container.innerHTML = '<p style="text-align:center; opacity:0.6;">Loading statistics...</p>';
+  
+  try {
+    const response = await fetch(`${API_BASE}/api/admin/stats`, {
+      credentials: 'include'
+    });
+    
+    if (response.status === 401) {
+      showModal("⛔ Session expired. Please log in again.");
+      window.location.href = "/login.html";
+      return;
+    }
+    
+    if (!response.ok) {
+      container.innerHTML = '<p style="text-align:center; opacity:0.6; color:#e74c3c;">Failed to load stats</p>';
+      return;
+    }
+    
+    const stats = await response.json();
+    
+    container.innerHTML = '';
+    
+    // Create stat cards
+    const statCards = [
+      { title: 'Total Users', value: stats.totalUsers || 0, icon: '👥', color: '#4682b4' },
+      { title: 'Visitors (Not Logged In)', value: stats.totalVisitors || 0, icon: '👤', color: '#95a5a6' },
+      { title: 'Active Groups', value: stats.totalGroups || 0, icon: '👪', color: '#2ecc71' },
+      { title: 'Published Questions', value: stats.publishedQuestions || 0, icon: '❓', color: '#9b59b6' },
+      { title: 'Pending Questions', value: stats.pendingQuestions || 0, icon: '⏳', color: '#f39c12' },
+      { title: 'Approved Testimonies', value: stats.approvedTestimonies || 0, icon: '✨', color: '#1abc9c' },
+      { title: 'Pending Testimonies', value: stats.pendingTestimonies || 0, icon: '📝', color: '#e67e22' },
+      { title: 'Prayer Requests', value: stats.totalPrayerRequests || 0, icon: '🙏', color: '#3498db' },
+      { title: 'Open Reports', value: stats.openReports || 0, icon: '⚠️', color: '#e74c3c' },
+      { title: 'Total Verses', value: stats.totalVerses || 0, icon: '📖', color: '#9b59b6' },
+      { title: 'Group Members', value: stats.totalGroupMembers || 0, icon: '👤', color: '#16a085' }
+    ];
+    
+    statCards.forEach(stat => {
+      const card = document.createElement('div');
+      card.style.cssText = `
+        background: linear-gradient(135deg, ${stat.color}22 0%, ${stat.color}11 100%);
+        border: 1px solid ${stat.color}44;
+        border-radius: 12px;
+        padding: 1.5rem;
+        text-align: center;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        transition: transform 0.2s ease;
+      `;
+      card.onmouseenter = () => card.style.transform = 'translateY(-4px)';
+      card.onmouseleave = () => card.style.transform = 'translateY(0)';
+      
+      card.innerHTML = `
+        <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">${stat.icon}</div>
+        <div style="font-size: 2rem; font-weight: bold; color: ${stat.color}; margin-bottom: 0.25rem;">${stat.value}</div>
+        <div style="font-size: 0.9rem; opacity: 0.8; color: var(--text-color);">${stat.title}</div>
+      `;
+      
+      container.appendChild(card);
+    });
+    
+  } catch (error) {
+    console.error('Error loading stats:', error);
+    container.innerHTML = '<p style="text-align:center; opacity:0.6; color:#e74c3c;">Error loading stats. Please try again.</p>';
+  }
 }

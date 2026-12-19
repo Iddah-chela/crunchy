@@ -13,6 +13,16 @@ window.API_BASE = window.API_BASE || (window.location.hostname === "localhost"
   : "https://holyverse-s5s1.onrender.com");
 const API_BASE = window.API_BASE;
 
+// Timeout wrapper for fetch - shows friendly message if backend is asleep
+function fetchWithTimeout(url, options = {}, timeout = 5000) {
+  return Promise.race([
+    fetch(url, options),
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('timeout')), timeout)
+    )
+  ]);
+}
+
 
 // run this early in your frontend
 let anonId = localStorage.getItem("anon_id");
@@ -32,7 +42,6 @@ if (!anonId) {
 
 
 const isDev = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-if (isDev) console.log("Connected to SQLite, running in dev mode.");
 
 
 const messages = [
@@ -45,13 +54,15 @@ const messages = [
     ];
 
     let i = 0;
-    const loadingText = document.getElementById("loadingText");
-    setInterval(() => {
+    // Loading screen removed - commented out to prevent errors
+    // const loadingText = document.getElementById("loadingText");
+    /* setInterval(() => {
       i = (i + 1) % messages.length;
       loadingText.textContent = messages[i];
-    }, 1800);
+    }, 1800); */
 
 // Fake progress fill (looks real, isn’t)
+/* Loading screen removed
 const progress = document.querySelector(".loading-progress");
 let width = 0;
 const interval = setInterval(() => {
@@ -62,15 +73,17 @@ const interval = setInterval(() => {
   }
   progress.style.width = width + "%";
 }, 200);
+*/
 
 // Hide once loaded
-
+/* Loading screen removed
     window.addEventListener("load", () => {
       document.getElementById("loading-screen").classList.add("hidden");
       
         document.getElementById("loading-screen").remove();
       
     });
+*/
 
 
 // Get username from login session
@@ -153,68 +166,87 @@ document.querySelectorAll(".card").forEach(card => {
 });
 
 async function loadLatestChats(maxMessages = 3) {
-  const res = await fetch(`${API_BASE}/chat/friends`, { method: "GET", credentials: "include" });
+  try {
+    const res = await fetchWithTimeout(`${API_BASE}/chat/friends`, { method: "GET", credentials: "include" }, 5000);
 
-  const friends = await res.json();
+    const friends = await res.json();
 
-  const chatInfo = document.getElementById("chatInfo");
-  chatInfo.textContent = ""; // clear previous
+    const chatInfo = document.getElementById("chatInfo");
+    chatInfo.textContent = ""; // clear previous
 
-  if (res.status === 401) {
-    chatInfo.textContent = "Login to see your chats!";
-    return;
-  }  
-  if (!res.ok) return console.error("Failed to load friends");
+    if (res.status === 401) {
+      chatInfo.textContent = "Login to see your chats!";
+      return;
+    }  
+    if (!res.ok) return console.error("Failed to load friends");
 
-  if (!friends.length) {
-    chatInfo.textContent = "No messages yet. Add friends to start chatting!";
-    return;
-  }
-
-  // Fetch last message from each friend
-  const latestMessages = await Promise.all(friends.map(async friend => {
-    const threadRes = await fetch(`${API_BASE}/chat/thread/${friend.id}`,  { method: "GET", credentials: "include" });
-    if (!threadRes.ok) return null;
-    const messages = await threadRes.json();
-    if (!messages.length) return null;
-    const lastMsg = messages[messages.length - 1];
-    return {
-      username: friend.username,
-      text: lastMsg.text
-    };
-  }));
-
-  const filtered = latestMessages.filter(m => m !== null);
-
-  if (!filtered.length) {
-    chatInfo.textContent = "No messages yet. Start a conversation!";
-    return;
-  }
-
-  // Show up to maxMessages, truncate preview text for compactness
-  const MAX_PREVIEW_LEN = 28;
-  filtered.slice(-maxMessages).forEach(msg => {
-    let preview = `${msg.username}: ${msg.text}`;
-    if (preview.length > MAX_PREVIEW_LEN) {
-      preview = preview.slice(0, MAX_PREVIEW_LEN - 3) + "...";
+    if (!friends.length) {
+      chatInfo.textContent = "No messages yet. Add friends to start chatting!";
+      return;
     }
-    const p = document.createElement("p");
-    p.textContent = preview;
-    chatInfo.appendChild(p);
-  });
+
+    // Fetch last message from each friend
+    const latestMessages = await Promise.all(friends.map(async friend => {
+      try {
+        const threadRes = await fetchWithTimeout(`${API_BASE}/chat/thread/${friend.id}`, { method: "GET", credentials: "include" }, 3000);
+        if (!threadRes.ok) return null;
+        const messages = await threadRes.json();
+        if (!messages.length) return null;
+        const lastMsg = messages[messages.length - 1];
+        return {
+          username: friend.username,
+          text: lastMsg.text
+        };
+      } catch (err) {
+        return null;
+      }
+    }));
+
+    const filtered = latestMessages.filter(m => m !== null);
+
+    if (!filtered.length) {
+      chatInfo.textContent = "No messages yet. Start a conversation!";
+      return;
+    }
+
+    // Show up to maxMessages, truncate preview text for compactness
+    const MAX_PREVIEW_LEN = 28;
+    filtered.slice(-maxMessages).forEach(msg => {
+      let preview = `${msg.username}: ${msg.text}`;
+      if (preview.length > MAX_PREVIEW_LEN) {
+        preview = preview.slice(0, MAX_PREVIEW_LEN - 3) + "...";
+      }
+      const p = document.createElement("p");
+      p.textContent = preview;
+      chatInfo.appendChild(p);
+    });
+  } catch (err) {
+    const chatInfo = document.getElementById("chatInfo");
+    if (chatInfo) {
+      chatInfo.textContent = "Connect with friends to chat!";
+    }
+  }
 }
 
-
-
 Promise.all([
-  fetch(`${API_BASE}/commune/questions`)
+  fetchWithTimeout(`${API_BASE}/commune/questions`, {}, 5000)
     .then(r => r.json())
     .then(d => Array.isArray(d) ? d : d.data || d.questions || [])
-    .catch(() => []),
+    .catch((err) => {
+      if (err.message === 'timeout') {
+        console.log('Server is waking up, showing offline content...');
+      }
+      return [];
+    }),
 
-  fetch(`${API_BASE}/chat/friend-requests`, { method: "GET", credentials: "include" })
+  fetchWithTimeout(`${API_BASE}/chat/friend-requests`, { method: "GET", credentials: "include" }, 5000)
     .then(r => r.json())
-    .catch(() => [])
+    .catch((err) => {
+      if (err.message === 'timeout') {
+        console.log('Server is waking up, showing offline content...');
+      }
+      return [];
+    })
 ])
 .then(([community, requests]) => {
   const requestsArray = Array.isArray(requests) ? requests : requests.data || [];
@@ -222,7 +254,7 @@ Promise.all([
   document.getElementById("communityInfo").textContent =
     community[0]?.title
       ? `${community[0].author} asked: ${community[0].title}`
-      : "No new community posts.";
+      : "Explore the community and ask questions!";
 
   document.getElementById("qnaInfo").textContent =
     `Ask questions and get answers straight from the Bible!`;
@@ -230,7 +262,7 @@ Promise.all([
   document.getElementById("commInfo").textContent =
     requestsArray.length
       ? `${requestsArray[0].username} sent you a friend request`
-      : "No new friend requests!";
+      : "Connect with friends and chat!";
 
   loadLatestChats();
 
@@ -381,8 +413,8 @@ window.getNextDopamine = getNextDopamine;
 async function loadUserQuestions() {
   try {
     // Force full sync without last_sync parameter to get all questions
-    console.log("Loading user questions from:", `${API_BASE}/api/qna/sync`);
-    const response = await fetch(`${API_BASE}/api/qna/sync`); // No last_sync parameter
+    // Use timeout to handle sleeping backend
+    const response = await fetchWithTimeout(`${API_BASE}/api/qna/sync`, {}, 5000); // 5 second timeout
     
     if (!response.ok) {
       console.error("Could not load user questions, status:", response.status);
@@ -392,29 +424,16 @@ async function loadUserQuestions() {
     }
     
     const data = await response.json();
-    console.log("Raw API response:", data);
-    console.log("Questions array:", data.questions);
     let { questions } = data;
     
     // Filter to only show user-submitted questions (those with question_id starting with "user_q")
     if (questions && questions.length > 0) {
-      // Log first few questions to see their structure
-      console.log("Sample questions:", questions.slice(0, 3).map(q => ({ id: q.id, question_id: q.question_id, text: q.question_text })));
-      
       questions = questions.filter(q => q.question_id && q.question_id.startsWith("user_q"));
-      console.log(`Filtered to ${questions.length} user-submitted questions`);
-      
-      if (questions.length > 0) {
-        console.log("User questions:", questions.map(q => ({ id: q.id, question_id: q.question_id, text: q.question_text })));
-      }
     }
     
     if (!questions || questions.length === 0) {
-      console.log("No user questions found");
       return; // Don't show section if no questions
     }
-    
-    console.log(`Found ${questions.length} user questions`);
     
     // Show the section
     document.getElementById("userQuestionsSection").style.display = "block";
@@ -430,7 +449,6 @@ async function loadUserQuestions() {
     container.innerHTML = "";
     
     questions.forEach((q, index) => {
-      console.log("Rendering question:", q);
       const button = document.createElement("button");
       button.className = "question-btn general-btn";
       button.id = `user_q${index}`;
@@ -439,8 +457,6 @@ async function loadUserQuestions() {
       button.onclick = () => showUserQuestionAnswer(q);
       container.appendChild(button);
     });
-    
-    console.log(`Rendered ${questions.length} question buttons`);
     
   } catch (error) {
     console.error("Error loading user questions:", error);
@@ -485,7 +501,6 @@ window.showUserQuestionAnswer = showUserQuestionAnswer;
 
 // Load user questions when page loads
 window.addEventListener("load", () => {
-  console.log("=== HOME.JS LOADED - Calling loadUserQuestions ===");
   setTimeout(() => {
     loadUserQuestions();
   }, 2000); // Wait 2 seconds for qna-cache to finish
@@ -494,14 +509,12 @@ window.addEventListener("load", () => {
 // Also call after DOM is ready
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', () => {
-    console.log("=== DOM READY - Will load user questions in 3 seconds ===");
     setTimeout(() => {
       loadUserQuestions();
     }, 3000);
   });
 } else {
   // DOM already loaded
-  console.log("=== DOM ALREADY READY - Loading user questions in 3 seconds ===");
   setTimeout(() => {
     loadUserQuestions();
   }, 3000);

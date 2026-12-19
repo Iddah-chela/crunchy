@@ -91,7 +91,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     // Socket connection debugging
     socket.on("connect", () => {
-      console.log("✅ Socket connected:", socket.id);
     });
 
     socket.on("connect_error", (err) => {
@@ -99,14 +98,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     socket.on("disconnect", () => {
-      console.log("🔌 Socket disconnected");
     });
 
     // Socket listeners
     socket.on("newMessage", (msg) => {
       // inside socket.on("newMessage")
       if (msg.senderId === currentUserId) return; // skip your own echo
-      console.log("📨 Received newMessage:", msg);
       addMessageBubble(msg);
     });
 
@@ -147,7 +144,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       addMessageBubble(tempMsg);
 
       try {
-        console.log("📤 Sending message:", { receiverId: otherUserId, text });
         socket.emit("sendMessage", { receiverId: otherUserId, text });
         chatInput.value = "";
       } catch (error) {

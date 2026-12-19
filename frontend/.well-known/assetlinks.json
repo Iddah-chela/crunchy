@@ -1,10 +1,16 @@
 [
   {
-    "relation": ["delegate_permission/common.handle_all_urls"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "app.web.holyverse",
-      "sha256_cert_fingerprints": ["0E:26:0C:E8:F9:35:09:08:21:65:BB:E4:E8:F5:9E:70:E3:21:34:2E:10:26:5E:91:A9:08:0D:24:A4:A6:70:63"]
+      "sha256_cert_fingerprints": [
+        "0E:26:0C:E8:F9:35:09:08:21:65:BB:E4:E8:F5:9E:70:E3:21:34:2E:10:26:5E:91:A9:08:0D:24:A4:A6:70:63",
+        "F3:F6:0C:6A:ED:E7:64:28:CD:2F:55:BD:7A:58:55:56:30:D0:56:EE:7C:2E:D0:15:9F:F1:72:00:97:CF:6B:80"
+      ]
     }
   }
 ]

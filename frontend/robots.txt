@@ -1,0 +1,30 @@
+# Robots.txt for Holy Verse
+User-agent: *
+Allow: /
+
+# Disallow admin and private areas
+Disallow: /admin.html
+Disallow: /login.html
+Disallow: /signup.html
+Disallow: /private.html
+Disallow: /profile.html
+Disallow: /profile-view.html
+Disallow: /writenotes.html
+
+# Disallow service worker and backend
+Disallow: /service-worker.js
+Disallow: /backend/
+
+# Allow important pages
+Allow: /
+Allow: /home.html
+Allow: /bible.html
+Allow: /prayer.html
+Allow: /notes.html
+Allow: /music.html
+Allow: /community.html
+Allow: /about.html
+Allow: /privacy.html
+
+# Sitemap location
+Sitemap: https://holy-verse.web.app/sitemap.xml

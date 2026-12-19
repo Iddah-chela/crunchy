@@ -698,7 +698,6 @@ function toggleCategory(id) {
     const uidSuffix = user && user.id ? `:${user.id}` : ":guest";
     const current = parseInt(localStorage.getItem(`prayers_count${uidSuffix}`)) || 0;
     localStorage.setItem(`prayers_count${uidSuffix}`, current + 1);
-    console.log(`🙏 Prayer count increased to ${current + 1}`);
   }
 
   function saveCustomPrayer() {
@@ -859,7 +858,7 @@ function toggleCategory(id) {
         title: "My Prayer",
         text: shareText,
         url: prayerLink
-      }).catch(err => console.log("Share cancelled"));
+      }).catch(err => {});
     } else {
       // Fallback: copy to clipboard
       navigator.clipboard.writeText(shareText).then(() => {
